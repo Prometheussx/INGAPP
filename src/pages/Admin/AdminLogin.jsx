@@ -16,6 +16,7 @@ import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import { useState } from 'react';
 import colors from '../../theme/colors';
+import { apiFetch, saveSession } from '../../lib/api';
 
 export default function AdminLogin() {
   const [showPassword, setShowPassword] = useState(false);
@@ -26,11 +27,16 @@ export default function AdminLogin() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (username === 'admin' && password === 'admin') {
-      navigate('/admin/panel');
-    } else {
-      setError('Geçersiz kullanıcı adı veya şifre. (admin / admin)');
-    }
+    apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: username, password }),
+    })
+      .then((data) => {
+        if (data.user.role !== 'admin') throw new Error('Admin yetkisi gerekli.');
+        saveSession(data.token, data.user);
+        navigate('/admin/panel');
+      })
+      .catch((err) => setError(err.message));
   };
 
   return (
@@ -134,7 +140,7 @@ export default function AdminLogin() {
                 setUsername(e.target.value);
                 setError('');
               }}
-              placeholder="admin"
+              placeholder="admin@ornek.com"
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -186,7 +192,7 @@ export default function AdminLogin() {
                 setPassword(e.target.value);
                 setError('');
               }}
-              placeholder="admin"
+              placeholder="******"
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">

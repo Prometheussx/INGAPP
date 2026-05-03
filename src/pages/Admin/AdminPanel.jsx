@@ -17,18 +17,25 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import LanguageIcon from '@mui/icons-material/Language';
+import GroupsIcon from '@mui/icons-material/Groups';
+import ForumIcon from '@mui/icons-material/Forum';
+import CampaignIcon from '@mui/icons-material/Campaign';
 import colors from '../../theme/colors';
+import { clearSession, getUser } from '../../lib/api';
 
 const NAV_ITEMS = [
   { icon: <BarChartIcon />, label: 'Dashboard', to: '/admin/panel' },
   { icon: <MenuBookIcon />, label: 'Dersler', to: '/admin/panel/lessons' },
-  { icon: <PeopleIcon />, label: 'Topluluk', to: '/admin/panel/community' },
-  { icon: <PeopleIcon />, label: 'Öğrenciler', to: null },
+  { icon: <GroupsIcon />, label: 'Kulüpler', to: '/admin/panel/clubs' },
+  { icon: <ForumIcon />, label: 'Topluluk', to: '/admin/panel/community' },
+  { icon: <CampaignIcon />, label: 'Duyurular', to: '/admin/panel/announcements' },
+  { icon: <PeopleIcon />, label: 'Kullanıcılar', to: '/admin/panel/users' },
 ];
 
 export default function AdminPanel() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const user = getUser();
 
   return (
     <Box
@@ -143,7 +150,10 @@ export default function AdminPanel() {
           <Button
             fullWidth
             startIcon={<LogoutIcon />}
-            onClick={() => navigate('/')}
+            onClick={() => {
+              clearSession();
+              navigate('/');
+            }}
             sx={{
               justifyContent: 'flex-start',
               px: 2,
@@ -227,7 +237,7 @@ export default function AdminPanel() {
                 fontWeight: 800,
               }}
             >
-              A
+              {(user?.email || "A").charAt(0).toUpperCase()}
             </Avatar>
           </Stack>
         </Box>

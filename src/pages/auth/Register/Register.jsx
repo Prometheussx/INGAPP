@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -18,6 +19,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import colors from '../../../theme/colors';
 import StepOne from './StepOne';
+import { apiFetch } from '../../../lib/api';
 
 const GENDER_OPTIONS = [
   { value: 'male', label: 'Erkek' },
@@ -36,6 +38,7 @@ const inputSx = {
 };
 
 export default function Register() {
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -514,15 +517,28 @@ export default function Register() {
           </Button>
         )}
         <Button
-          onClick={() => {
+          onClick={async () => {
             if (step === 0) {
               if (form.password !== form.confirmPassword) {
                 setPasswordError('Şifreler eşleşmiyor.');
                 return;
               }
-              setStep(1);
+              try {
+                await apiFetch('/api/auth/register', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    email: form.email,
+                    password: form.password,
+                    role: 'user',
+                  }),
+                });
+                setStep(1);
+              } catch (error) {
+                setPasswordError(error.message);
+              }
+              return;
             }
-            // step 1 → final action (e.g. navigate to dashboard) can be added
+            navigate('/login');
           }}
           disabled={!canContinue}
           endIcon={<ArrowForwardIcon sx={{ fontSize: 16 }} />}

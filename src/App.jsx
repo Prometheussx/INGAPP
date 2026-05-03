@@ -13,32 +13,54 @@ import AdminLogin from './pages/Admin/AdminLogin';
 import AdminPanel from './pages/Admin/AdminPanel';
 import AdminDashboard from './pages/Admin/AdminDashboard';
 import AdminLessons from './pages/Admin/AdminLessons';
+import AdminAnnouncements from './pages/Admin/AdminAnnouncements';
+import AdminClubs from './pages/Admin/AdminClubs';
+import AdminUsers from './pages/Admin/AdminUsers';
 import AdminCommunity from './pages/Admin/AdminCommunity';
-import StudentCommunity from './pages/student/StudentCommunity';
+import StudentClubs from './pages/student/StudentClubs';
+import StudentClubDetail from './pages/student/StudentClubDetail';
+import StudentLeaderboard from './pages/student/StudentLeaderboard';
+import Premium from './pages/student/Premium';
+import Shop from './pages/student/Shop';
+import AuthGuard from './components/AuthGuard';
+import UnitDetail from './pages/student/UnitDetail';
+import ContentDetail from './pages/student/ContentDetail';
+import ErrorBoundary from './components/ErrorBoundary';
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/community" element={<Community />} />
-        <Route path="/method" element={<Method />} />
-        <Route path="/admin/login" element={<AdminLogin />} />
-        <Route path="/admin/panel" element={<AdminPanel />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="lessons" element={<AdminLessons />} />
-          <Route path="community" element={<AdminCommunity />} />
-        </Route>
-        <Route path="/dashboard" element={<StudentLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="lessons" element={<Lessons />} />
-          <Route path="community" element={<StudentCommunity />} />
-          <Route path="settings" element={<Settings />} />
-        </Route>
-      </Routes>
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/community" element={<Community />} />
+          <Route path="/method" element={<Method />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin/panel" element={<AuthGuard role="admin"><AdminPanel /></AuthGuard>}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="lessons" element={<AdminLessons />} />
+            <Route path="clubs" element={<AdminClubs />} />
+            <Route path="community" element={<AdminCommunity />} />
+            <Route path="announcements" element={<AdminAnnouncements />} />
+            <Route path="users" element={<AdminUsers />} />
+          </Route>
+          <Route path="/dashboard" element={<AuthGuard><StudentLayout /></AuthGuard>}>
+            <Route index element={<Dashboard />} />
+            <Route path="lessons" element={<Lessons />} />
+            <Route path="clubs" element={<StudentClubs />} />
+            <Route path="clubs/:clubId" element={<StudentClubDetail />} />
+            <Route path="leaderboard" element={<StudentLeaderboard />} />
+            <Route path="premium" element={<Premium />} />
+            <Route path="shop" element={<Shop />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="units/:unitId" element={<UnitDetail />} />
+            <Route path="units/:unitId/contents/:contentId" element={<ContentDetail />} />
+          </Route>
+        </Routes>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

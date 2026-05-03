@@ -16,6 +16,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useState } from 'react';
 import colors from '../../theme/colors';
+import { apiFetch, saveSession } from '../../lib/api';
 
 const LOGIN_IMAGE =
   'https://lh3.googleusercontent.com/aida/ADBb0ujx2EitUmxIAl8eRDZvFULiwnw5uyDhUbi_iHKdCMrVLm_gP02QBGS5aNhdYIwtw08yqPwQnIR-zFT1F0ibdzezPDBMvKSaKZ9PGmYqn8aXruCewOV8VM4NdgIQORFjYIZtsrg1fIh8PyY-mYR28oadO6Upq2U7-M9gsZh09XFg0EAxgw8lfGGhlL0k3oHjnwFG2qPqB6_rCKJ6Bxn5CYheD4UVC4704-iq7NsMbAABmLUqFNne3DY8_4Mgn4Q0H2li2Wwkaz-oJio';
@@ -35,11 +36,15 @@ export default function Login() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (email === 'user' && password === 'user') {
-      navigate('/dashboard');
-    } else {
-      setError('Geçersiz kullanıcı adı veya şifre. (user / user)');
-    }
+    apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
+      .then((data) => {
+        saveSession(data.token, data.user);
+        navigate(data.user.role === 'admin' ? '/admin/panel' : '/dashboard');
+      })
+      .catch((err) => setError(err.message));
   };
 
   return (

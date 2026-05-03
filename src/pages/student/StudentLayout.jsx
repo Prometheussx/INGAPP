@@ -8,6 +8,7 @@ import {
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Avatar from '@mui/material/Avatar';
@@ -18,7 +19,6 @@ import MenuItem from '@mui/material/MenuItem';
 import LogoutIcon from '@mui/icons-material/Logout';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
-import PsychologyIcon from '@mui/icons-material/Psychology';
 import GroupsIcon from '@mui/icons-material/Groups';
 import SettingsIcon from '@mui/icons-material/Settings';
 import NotificationsIcon from '@mui/icons-material/Notifications';
@@ -27,20 +27,59 @@ import StarsIcon from '@mui/icons-material/Stars';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import LanguageIcon from '@mui/icons-material/Language';
 import RocketLaunchIcon from '@mui/icons-material/RocketLaunch';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import colors from '../../theme/colors';
+import { apiFetch, clearSession, getUser } from '../../lib/api';
+import { useEffect } from 'react';
 
 const NAV_ITEMS = [
   { icon: <DashboardIcon />, label: 'Dashboard', to: '/dashboard' },
   { icon: <MenuBookIcon />, label: 'Dersler', to: '/dashboard/lessons' },
-  { icon: <PsychologyIcon />, label: 'Pratik', to: null },
-  { icon: <GroupsIcon />, label: 'Topluluk', to: '/dashboard/community' },
+  { icon: <GroupsIcon />, label: 'Kulüpler', to: '/dashboard/clubs' },
+  { icon: <EmojiEventsIcon />, label: 'Lider Tablosu', to: '/dashboard/leaderboard' },
+  { icon: <ShoppingBagOutlinedIcon />, label: 'Mağaza', to: '/dashboard/shop' },
 ];
 
 export default function StudentLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState(null);
+  const [stats, setStats] = useState({
+    streak: 0,
+    xp: 0,
+    weeklyAvg: 0,
+    hearts: null,
+    shopXpBoostUntil: null,
+  });
+  const user = getUser();
   const profileMenuOpen = Boolean(anchorEl);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    function refreshStats() {
+      apiFetch('/api/progress/summary')
+        .then((s) => {
+          if (cancelled) return;
+          setStats({
+            streak: s.user?.streak || 0,
+            xp: s.user?.xp || 0,
+            weeklyAvg: s.weekly?.averageScore || 0,
+            hearts: s.user?.hearts || null,
+            shopXpBoostUntil: s.user?.shopXpBoostUntil || null,
+          });
+        })
+        .catch(() => {});
+    }
+
+    refreshStats();
+    window.addEventListener('ingapp-hearts-refresh', refreshStats);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('ingapp-hearts-refresh', refreshStats);
+    };
+  }, [pathname]);
 
   return (
     <Box
@@ -220,53 +259,109 @@ export default function StudentLayout() {
           </Box>
         </Box>
 
-        {/* Upgrade Card */}
+        {/* Premium + joker alanı — sade; joker içeriği sonra eklenecek */}
         <Box sx={{ px: 2, mt: 'auto' }}>
           <Paper
             elevation={0}
             sx={{
-              p: 3,
-              borderRadius: 3,
-              background: `linear-gradient(135deg, ${colors.primary}, ${colors.primaryContainer})`,
-              color: '#fff',
-              display: { xs: 'none', lg: 'block' },
-              boxShadow: '0 8px 24px rgba(5,70,237,0.2)',
+              p: 2,
+              borderRadius: 2,
+              display: { xs: 'none', lg: 'flex' },
+              flexDirection: 'column',
+              gap: 1.25,
+              bgcolor: '#fff',
+              border: `1px solid ${colors.outlineVariant}55`,
+              boxShadow: 'none',
             }}
           >
-            <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 0.5 }}>
-              Pro'ya Yükselt
-            </Typography>
-            <Typography sx={{ fontSize: 12, opacity: 0.8, mb: 2 }}>
-              Gelişmiş AI pratik araçlarını aç
+            <Box>
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: colors.onSurface, mb: 0.25 }}>
+                Premium
+              </Typography>
+              <Typography sx={{ fontSize: 11, color: colors.onSurfaceVariant, lineHeight: 1.35 }}>
+                Fiyatları gör, demo ile sayaç dene — ödeme kapalı.
+              </Typography>
+            </Box>
+            <Button
+              fullWidth
+              component={RouterLink}
+              to="/dashboard/premium"
+              variant="outlined"
+              size="small"
+              sx={{
+                textTransform: 'none',
+                fontWeight: 700,
+                fontSize: 12,
+                py: 0.75,
+                borderColor: `${colors.primary}40`,
+              }}
+            >
+              Premium’a git
+            </Button>
+
+            <Divider sx={{ borderColor: `${colors.outlineVariant}66`, opacity: 0.9 }} />
+            <Typography sx={{ fontSize: 11, fontWeight: 700, color: colors.onSurface }}>Mağaza</Typography>
+            <Typography sx={{ fontSize: 10.5, color: colors.onSurfaceVariant, opacity: 0.9 }}>
+              Sınırsız kalp ve XP boost — demo fiyatlarıyla.
             </Typography>
             <Button
               fullWidth
-              sx={{
-                bgcolor: '#fff',
-                color: colors.primary,
-                fontWeight: 700,
-                fontSize: 12,
-                borderRadius: 2,
-                textTransform: 'none',
-                '&:hover': { bgcolor: '#f0f0ff' },
-              }}
+              component={RouterLink}
+              to="/dashboard/shop"
+              variant="text"
+              size="small"
+              sx={{ textTransform: 'none', fontWeight: 800, justifyContent: 'flex-start', fontSize: 12, py: 0.25 }}
             >
-              Premium Al
+              Mağazayı aç
             </Button>
           </Paper>
-          <Box
-            sx={{
-              display: { xs: 'flex', lg: 'none' },
-              justifyContent: 'center',
-              p: 1,
-              bgcolor: colors.primary,
-              borderRadius: 2.5,
-              color: '#fff',
-              cursor: 'pointer',
-            }}
-          >
-            <RocketLaunchIcon />
-          </Box>
+
+          <Stack sx={{ display: { xs: 'flex', lg: 'none' }, gap: 1, px: 0.5 }}>
+            <Stack
+              component={RouterLink}
+              to="/dashboard/premium"
+              direction="row"
+              alignItems="center"
+              justifyContent="center"
+              spacing={0.75}
+              sx={{
+                py: 1.25,
+                px: 1.5,
+                borderRadius: 2,
+                textDecoration: 'none',
+                color: colors.primary,
+                border: `1px solid ${colors.outlineVariant}`,
+                bgcolor: '#fff',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <RocketLaunchIcon sx={{ fontSize: 18 }} />
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: colors.onSurface }}>Premium</Typography>
+            </Stack>
+            <Stack
+              component={RouterLink}
+              to="/dashboard/shop"
+              direction="row"
+              alignItems="center"
+              justifyContent="center"
+              spacing={0.75}
+              sx={{
+                py: 1.25,
+                px: 1.5,
+                borderRadius: 2,
+                textDecoration: 'none',
+                color: colors.primary,
+                border: `1px solid ${colors.outlineVariant}`,
+                bgcolor: '#fff',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <ShoppingBagOutlinedIcon sx={{ fontSize: 18 }} />
+              <Typography sx={{ fontSize: 12, fontWeight: 700, color: colors.onSurface }}>Mağaza</Typography>
+            </Stack>
+          </Stack>
         </Box>
       </Box>
 
@@ -298,13 +393,16 @@ export default function StudentLayout() {
             borderBottom: `1px solid ${colors.outlineVariant}20`,
           }}
         >
-          <Typography
-            variant="h5"
-            fontWeight={800}
-            sx={{ letterSpacing: '-0.02em' }}
-          >
-            Hoş geldin, Can! 👋
-          </Typography>
+          <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
+            <Typography
+              variant="h5"
+              fontWeight={800}
+              sx={{ letterSpacing: '-0.02em' }}
+            >
+              Hoş geldin, {user?.displayName || user?.email?.split('@')[0] || 'Öğrenci'}
+            </Typography>
+            <Chip size="small" label={`Seviye: ${user?.cefrLevel || 'B1'}`} color="primary" variant="outlined" />
+          </Stack>
           <Stack direction="row" spacing={2} alignItems="center">
             <Stack
               direction="row"
@@ -324,7 +422,7 @@ export default function StudentLayout() {
                   sx={{ fontSize: 18, color: '#f97316' }}
                 />
                 <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
-                  12 Gün
+                  {stats.streak} Gün
                 </Typography>
               </Stack>
               <Divider
@@ -332,10 +430,26 @@ export default function StudentLayout() {
                 flexItem
                 sx={{ borderColor: `${colors.outlineVariant}30` }}
               />
-              <Stack direction="row" spacing={0.5} alignItems="center">
+              <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
                 <StarsIcon sx={{ fontSize: 18, color: '#3b82f6' }} />
                 <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
-                  2,450 XP
+                  {stats.xp.toLocaleString()} XP
+                </Typography>
+                {stats.shopXpBoostUntil && (
+                  <Chip size="small" label="x2 süresi" color="warning" sx={{ height: 22, fontSize: 10, fontWeight: 800 }} />
+                )}
+              </Stack>
+              <Divider
+                orientation="vertical"
+                flexItem
+                sx={{ borderColor: `${colors.outlineVariant}30` }}
+              />
+              <Stack direction="row" spacing={0.5} alignItems="center">
+                <Typography sx={{ fontSize: 13 }} aria-hidden="true">
+                  {stats.hearts?.unlimitedUntil ? "💖" : "❤️"}
+                </Typography>
+                <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+                  {stats.hearts?.unlimitedUntil ? "∞" : `${stats.hearts?.hearts ?? 0}/${stats.hearts?.maxHearts ?? "—"}`}
                 </Typography>
               </Stack>
               <Divider
@@ -346,7 +460,7 @@ export default function StudentLayout() {
               <Stack direction="row" spacing={0.5} alignItems="center">
                 <VerifiedIcon sx={{ fontSize: 18, color: '#22c55e' }} />
                 <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
-                  %94
+                  %{stats.weeklyAvg}
                 </Typography>
               </Stack>
             </Stack>
@@ -380,7 +494,7 @@ export default function StudentLayout() {
                 cursor: 'pointer',
               }}
             >
-              C
+              {(user?.displayName || user?.email || "U")[0].toUpperCase()}
             </Avatar>
             <Menu
               anchorEl={anchorEl}
@@ -402,6 +516,7 @@ export default function StudentLayout() {
               <MenuItem
                 onClick={() => {
                   setAnchorEl(null);
+                  clearSession();
                   navigate('/');
                 }}
                 sx={{

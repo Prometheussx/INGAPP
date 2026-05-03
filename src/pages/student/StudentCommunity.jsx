@@ -1,242 +1,374 @@
-import React from 'react';
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Paper from '@mui/material/Paper';
-import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
-import ListItemAvatar from '@mui/material/ListItemAvatar';
-import ListItemText from '@mui/material/ListItemText';
-import Avatar from '@mui/material/Avatar';
-import Chip from '@mui/material/Chip';
-import Divider from '@mui/material/Divider';
-import Grid from '@mui/material/Grid';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
+import { useEffect, useMemo, useState } from "react";
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Paper from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
+import Button from "@mui/material/Button";
+import TextField from "@mui/material/TextField";
+import Chip from "@mui/material/Chip";
+import Avatar from "@mui/material/Avatar";
+import IconButton from "@mui/material/IconButton";
+import Divider from "@mui/material/Divider";
+import CampaignIcon from "@mui/icons-material/Campaign";
+import FavoriteIcon from "@mui/icons-material/Favorite";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import FlagIcon from "@mui/icons-material/Flag";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import { apiFetch, createEventsConnection, getUser } from "../../lib/api";
 
-// İkonlar
-import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment';
-import StarsIcon from '@mui/icons-material/Stars';
-import VerifiedIcon from '@mui/icons-material/Verified';
-import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
-import ForumIcon from '@mui/icons-material/Forum';
-import GroupsIcon from '@mui/icons-material/Groups';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+function timeAgo(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diff < 60) return `${diff}s önce`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}d önce`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}sa önce`;
+  return `${Math.floor(diff / 86400)}g önce`;
+}
 
-import colors from '../../theme/colors';
+function authorName(a) {
+  if (!a) return "Kullanıcı";
+  return a.displayName || (a.email ? a.email.split("@")[0] : "Kullanıcı");
+}
 
-// Örnek Öğrenci Verisi (Bunu API'den gelen verinizle değiştireceksiniz)
-const LEADERBOARD_DATA = [
-  { id: 1, name: 'Ayşe Yılmaz', avatar: 'A', streak: 24, xp: 5200, successRate: 98 },
-  { id: 2, name: 'Can Toprak', avatar: 'C', streak: 12, xp: 2450, successRate: 94 },
-  { id: 3, name: 'Mehmet Kaya', avatar: 'M', streak: 8, xp: 1800, successRate: 88 },
-  { id: 4, name: 'Zeynep Demir', avatar: 'Z', streak: 5, xp: 1200, successRate: 85 },
-  { id: 5, name: 'Burak Şahin', avatar: 'B', streak: 3, xp: 950, successRate: 79 },
-];
+export default function StudentCommunity() {
+  const [posts, setPosts] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [body, setBody] = useState("");
+  const [title, setTitle] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState("");
+  const me = getUser();
 
-export default function Community() {
-  // İlk 3 derece için kupa renkleri
-  const getRankColor = (index) => {
-    if (index === 0) return '#FFD700'; // Altın
-    if (index === 1) return '#C0C0C0'; // Gümüş
-    if (index === 2) return '#CD7F32'; // Bronz
-    return 'transparent';
-  };
+  async function load() {
+    const [p, a] = await Promise.all([
+      apiFetch("/api/posts?scope=community"),
+      apiFetch("/api/announcements").catch(() => []),
+    ]);
+    setPosts(p);
+    setAnnouncements(a);
+  }
+
+  useEffect(() => {
+    load();
+    const es = createEventsConnection((msg) => {
+      if (
+        msg.type === "post_updated" ||
+        msg.type === "comment_updated" ||
+        msg.type === "announcement_updated"
+      ) {
+        load();
+      }
+    });
+    return () => es.close();
+  }, []);
+
+  async function submitPost() {
+    if (!body.trim()) return;
+    setPosting(true);
+    setError("");
+    try {
+      await apiFetch("/api/posts", {
+        method: "POST",
+        body: JSON.stringify({ scope: "community", title, body }),
+      });
+      setBody("");
+      setTitle("");
+      load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setPosting(false);
+    }
+  }
 
   return (
-    <Box>
-      {/* Header */}
-      <Box sx={{ mb: 4 }}>
+    <Stack spacing={3}>
+      <Stack direction="row" spacing={1.5} alignItems="center">
         <Typography variant="h5" fontWeight={800}>
           Topluluk
         </Typography>
-        <Typography sx={{ fontSize: 14, color: colors.onSurfaceVariant || 'text.secondary' }}>
-          Öğrenci sıralamalarını, etkileşimleri ve haftalık başarıları takip edin.
-        </Typography>
-      </Box>
+      </Stack>
 
-      {/* Leaderboard Content */}
-      <Paper
-        sx={{
-          borderRadius: 4,
-          border: `1px solid ${colors.outlineVariant || '#e0e0e0'}`,
-          overflow: 'hidden',
-          backgroundColor: '#fff'
-        }}
-      >
-        <Box sx={{ p: 3, borderBottom: `1px solid ${colors.outlineVariant || '#e0e0e0'}` }}>
-          <Typography variant="h6" fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <EmojiEventsIcon sx={{ color: '#FFD700' }} />
-            Haftalık Liderlik Tablosu
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            En yüksek XP'ye ve çalışma serisine sahip öğrenciler.
-          </Typography>
-        </Box>
-
-        <List disablePadding>
-          {LEADERBOARD_DATA.map((student, index) => (
-            <React.Fragment key={student.id}>
-              <ListItem
-                sx={{
-                  py: 2,
-                  px: 3,
-                  transition: 'background-color 0.2s',
-                  '&:hover': { backgroundColor: 'rgba(0,0,0,0.02)' }
-                }}
-              >
-                {/* Sıra Numarası ve Avatar */}
-                <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 60 }}>
-                  <Typography 
-                    fontWeight={800} 
-                    sx={{ width: 24, color: index < 3 ? getRankColor(index) : 'text.secondary' }}
-                  >
-                    {index + 1}.
-                  </Typography>
-                  <ListItemAvatar sx={{ minWidth: 50 }}>
-                    <Avatar 
-                      sx={{ 
-                        bgcolor: index < 3 ? getRankColor(index) : colors.primary || '#1976d2',
-                        color: index < 3 ? '#fff' : 'inherit',
-                        width: 40, 
-                        height: 40,
-                        fontWeight: 'bold'
-                      }}
-                    >
-                      {student.avatar}
-                    </Avatar>
-                  </ListItemAvatar>
-                </Box>
-
-                {/* İsim */}
-                <ListItemText 
-                  primary={
-                    <Typography fontWeight={600} color="text.primary">
-                      {student.name} {index === 1 && "(Sen)" /* Can kullanıcısı örneği */}
-                    </Typography>
-                  }
-                />
-
-                {/* İstatistikler (Streak, XP, Başarı) */}
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  <Chip 
-                    icon={<LocalFireDepartmentIcon sx={{ color: '#FF8A65 !important' }} />} 
-                    label={`${student.streak} Gün`} 
-                    size="small"
-                    variant="outlined"
-                    sx={{ fontWeight: 600, borderColor: 'rgba(255, 138, 101, 0.5)', bgcolor: 'rgba(255, 138, 101, 0.05)' }}
-                  />
-                  <Chip 
-                    icon={<StarsIcon sx={{ color: '#4FC3F7 !important' }} />} 
-                    label={`${student.xp.toLocaleString()} XP`} 
-                    size="small"
-                    variant="outlined"
-                    sx={{ fontWeight: 600, borderColor: 'rgba(79, 195, 247, 0.5)', bgcolor: 'rgba(79, 195, 247, 0.05)' }}
-                  />
-                  <Chip 
-                    icon={<VerifiedIcon sx={{ color: '#81C784 !important' }} />} 
-                    label={`%${student.successRate}`} 
-                    size="small"
-                    variant="outlined"
-                    sx={{ fontWeight: 600, borderColor: 'rgba(129, 199, 132, 0.5)', bgcolor: 'rgba(129, 199, 132, 0.05)' }}
-                  />
-                </Box>
-              </ListItem>
-              {index < LEADERBOARD_DATA.length - 1 && <Divider component="li" />}
-            </React.Fragment>
-          ))}
-        </List>
-      </Paper>
-
-      {/* Sayfanın Alt Kısmı: Grid Yapısı */}
-      <Grid container spacing={3} sx={{ mt: 2 }}>
-        
-        {/* Sol Kolon: Canlı Aktivite Akışı */}
-        <Grid item xs={12} md={7}>
-          <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-            ⚡ Canlı Akış
-          </Typography>
-          <Paper
-            sx={{
-              borderRadius: 4,
-              border: `1px solid ${colors.outlineVariant || '#e0e0e0'}`,
-              backgroundColor: '#fff',
-              p: 2
-            }}
-          >
-            <List disablePadding>
-              {[
-                { name: 'Emre K.', action: 'yeni bir rekor kırdı: 15 Günlük Seri! 🔥', time: '5 dk önce' },
-                { name: 'Zeynep D.', action: 'B1 Seviye Atlama Sınavı\'nı %90 başarıyla tamamladı. 🏆', time: '12 dk önce' },
-                { name: 'Burak Ş.', action: 'Gramer Bükücüler kulübüne katıldı.', time: '1 saat önce' },
-              ].map((activity, i) => (
-                <React.Fragment key={i}>
-                  <ListItem sx={{ py: 1.5, px: 1 }}>
-                    <ListItemAvatar>
-                      <Avatar sx={{ width: 32, height: 32, bgcolor: colors.secondary || '#9c27b0', fontSize: 14 }}>
-                        {activity.name.charAt(0)}
-                      </Avatar>
-                    </ListItemAvatar>
-                    <ListItemText 
-                      primary={
-                        <Typography variant="body2">
-                          <Box component="span" fontWeight={700}>{activity.name}</Box> {activity.action}
-                        </Typography>
-                      }
-                      secondary={activity.time}
-                    />
-                  </ListItem>
-                  {i !== 2 && <Divider component="li" />}
-                </React.Fragment>
-              ))}
-            </List>
-            <Button fullWidth sx={{ mt: 1, textTransform: 'none', fontWeight: 600 }}>
-              Tüm Akışı Gör
-            </Button>
+      <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", lg: "2fr 1fr" } }}>
+        <Stack spacing={3}>
+          <Paper sx={{ p: 3, borderRadius: 3 }}>
+            <Typography fontWeight={700} sx={{ mb: 2 }}>Yeni gönderi</Typography>
+            <Stack spacing={1.5}>
+              <TextField
+                label="Başlık (opsiyonel)"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                size="small"
+              />
+              <TextField
+                placeholder="Topluluğa bir şeyler yaz..."
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                multiline
+                minRows={3}
+              />
+              {error && <Typography color="error" sx={{ fontSize: 13 }}>{error}</Typography>}
+              <Stack direction="row" justifyContent="flex-end">
+                <Button
+                  variant="contained"
+                  onClick={submitPost}
+                  disabled={posting || !body.trim()}
+                >
+                  Paylaş
+                </Button>
+              </Stack>
+            </Stack>
           </Paper>
-        </Grid>
 
-        {/* Sağ Kolon: Önerilen Kulüpler */}
-        <Grid item xs={12} md={5}>
-          <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-            🎯 Senin İçin Önerilen Kulüpler
-          </Typography>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            
-            {/* Kulüp Kartı 1 */}
-            <Paper sx={{ p: 2, borderRadius: 3, border: `1px solid ${colors.outlineVariant || '#e0e0e0'}`, display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Avatar sx={{ bgcolor: 'rgba(79, 195, 247, 0.1)', color: '#0288d1', width: 48, height: 48 }}>
-                <ForumIcon />
-              </Avatar>
-              <Box sx={{ flex: 1 }}>
-                <Typography fontWeight={700} variant="body1">Sitcom Kulübü</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                  Friends, Modern Family ve How I Met Your Mother bölümlerini tartışarak günlük dinleme ve konuşma pratiği yapıyoruz.
+          <Stack spacing={2}>
+            {posts.map((p) => (
+              <PostCard key={p._id} post={p} me={me} onChange={load} />
+            ))}
+            {posts.length === 0 && (
+              <Paper sx={{ p: 3, borderRadius: 3, textAlign: "center" }}>
+                <Typography color="text.secondary">Henüz gönderi yok. İlk paylaşımı sen yap!</Typography>
+              </Paper>
+            )}
+          </Stack>
+        </Stack>
+
+        <Stack spacing={3}>
+          <Paper sx={{ p: 3, borderRadius: 3 }}>
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2 }}>
+              <CampaignIcon color="primary" />
+              <Typography fontWeight={800}>Duyurular</Typography>
+            </Stack>
+            <Stack spacing={1.5} divider={<Divider />}>
+              {announcements.length === 0 && (
+                <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                  Henüz duyuru yok.
                 </Typography>
-              </Box>
-              <IconButton size="small" sx={{ bgcolor: 'rgba(0,0,0,0.04)' }}>
-                <ArrowForwardIcon fontSize="small" />
-              </IconButton>
-            </Paper>
+              )}
+              {announcements.map((a) => (
+                <Box key={a._id}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    {a.pinned && <Chip size="small" color="warning" label="Sabitli" />}
+                    <Typography fontWeight={700}>{a.title}</Typography>
+                  </Stack>
+                  <Typography sx={{ fontSize: 13, mt: 0.5, color: "text.secondary", whiteSpace: "pre-wrap" }}>
+                    {a.body}
+                  </Typography>
+                  <Typography sx={{ fontSize: 11, mt: 0.5, color: "text.disabled" }}>
+                    {timeAgo(a.createdAt)} • {authorName(a.createdBy)}
+                  </Typography>
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+        </Stack>
+      </Box>
+    </Stack>
+  );
+}
 
-            {/* Kulüp Kartı 2 */}
-            <Paper sx={{ p: 2, borderRadius: 3, border: `1px solid ${colors.outlineVariant || '#e0e0e0'}`, display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Avatar sx={{ bgcolor: 'rgba(255, 138, 101, 0.1)', color: '#d84315', width: 48, height: 48 }}>
-                <GroupsIcon />
-              </Avatar>
-              <Box sx={{ flex: 1 }}>
-                <Typography fontWeight={700} variant="body1">A2'den B1'e Sıçrayış</Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                  Temel gramer eksiklerini kapatmak için haftalık düzenli çalışma grubu.
-                </Typography>
-              </Box>
-              <IconButton size="small" sx={{ bgcolor: 'rgba(0,0,0,0.04)' }}>
-                <ArrowForwardIcon fontSize="small" />
-              </IconButton>
-            </Paper>
+export function PostCard({ post, me, onChange, allowDelete = false }) {
+  const [showComments, setShowComments] = useState(false);
+  const [comments, setComments] = useState([]);
+  const [commentBody, setCommentBody] = useState("");
+  const [liked, setLiked] = useState(post.likedByMe);
+  const [likeCount, setLikeCount] = useState(post.likeCount || 0);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportText, setReportText] = useState("");
+  const [commentReportId, setCommentReportId] = useState(null);
+  const [commentReportText, setCommentReportText] = useState("");
 
-          </Box>
-        </Grid>
-      </Grid>
-    </Box>
+  const author = post.authorId;
+  const isMine = me && author && String(author._id) === String(me.id);
+  const canDelete = isMine || allowDelete || me?.role === "admin";
+
+  async function loadComments() {
+    const items = await apiFetch(`/api/posts/${post._id}/comments`);
+    setComments(items);
+  }
+
+  async function toggleComments() {
+    const next = !showComments;
+    setShowComments(next);
+    if (next) await loadComments();
+  }
+
+  async function toggleLike() {
+    try {
+      const r = await apiFetch(`/api/posts/${post._id}/like`, { method: "POST" });
+      setLiked(r.likedByMe);
+      setLikeCount(r.likeCount);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function addComment() {
+    if (!commentBody.trim()) return;
+    await apiFetch(`/api/posts/${post._id}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body: commentBody }),
+    });
+    setCommentBody("");
+    await loadComments();
+    onChange?.();
+  }
+
+  async function deleteComment(id) {
+    await apiFetch(`/api/posts/comments/${id}`, { method: "DELETE" });
+    await loadComments();
+    onChange?.();
+  }
+
+  async function deletePost() {
+    if (!confirm("Bu gönderi silinsin mi?")) return;
+    await apiFetch(`/api/posts/${post._id}`, { method: "DELETE" });
+    onChange?.();
+  }
+
+  async function sendReport() {
+    if (!reportText.trim()) return;
+    await apiFetch(`/api/reports`, {
+      method: "POST",
+      body: JSON.stringify({ targetType: "post", targetId: post._id, reason: reportText }),
+    });
+    setReportText("");
+    setReportOpen(false);
+  }
+
+  async function sendCommentReport(cid) {
+    if (!commentReportText.trim()) return;
+    await apiFetch(`/api/reports`, {
+      method: "POST",
+      body: JSON.stringify({ targetType: "comment", targetId: cid, reason: commentReportText }),
+    });
+    setCommentReportId(null);
+    setCommentReportText("");
+  }
+
+  const initial = (authorName(author)[0] || "?").toUpperCase();
+
+  return (
+    <Paper sx={{ p: 3, borderRadius: 3 }}>
+      <Stack direction="row" spacing={2} alignItems="flex-start">
+        <Avatar sx={{ bgcolor: "primary.main" }}>{initial}</Avatar>
+        <Box sx={{ flex: 1 }}>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Typography fontWeight={700}>{authorName(author)}</Typography>
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{timeAgo(post.createdAt)}</Typography>
+          </Stack>
+          {post.title && (
+            <Typography fontWeight={700} sx={{ mt: 0.5 }}>{post.title}</Typography>
+          )}
+          <Typography sx={{ mt: 1, whiteSpace: "pre-wrap" }}>{post.body}</Typography>
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} alignItems="center">
+            <IconButton size="small" onClick={toggleLike} color={liked ? "error" : "default"}>
+              {liked ? <FavoriteIcon fontSize="small" /> : <FavoriteBorderIcon fontSize="small" />}
+            </IconButton>
+            <Typography sx={{ fontSize: 13 }}>{likeCount}</Typography>
+            <IconButton size="small" onClick={toggleComments}>
+              <ChatBubbleOutlineIcon fontSize="small" />
+            </IconButton>
+            <Typography sx={{ fontSize: 13 }}>{post.commentCount || 0}</Typography>
+            <Box sx={{ flex: 1 }} />
+            {!isMine && (
+              <IconButton size="small" onClick={() => { setCommentReportId(null); setReportOpen((v) => !v); }} title="Şikayet et">
+                <FlagIcon fontSize="small" />
+              </IconButton>
+            )}
+            {canDelete && (
+              <IconButton size="small" color="error" onClick={deletePost} title="Sil">
+                <DeleteOutlineIcon fontSize="small" />
+              </IconButton>
+            )}
+          </Stack>
+
+          {reportOpen && (
+            <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+              <TextField
+                size="small"
+                fullWidth
+                placeholder="Şikayet sebebi..."
+                value={reportText}
+                onChange={(e) => setReportText(e.target.value)}
+              />
+              <Button size="small" variant="contained" onClick={sendReport}>Gönder</Button>
+            </Stack>
+          )}
+
+          {showComments && (
+            <Box sx={{ mt: 2, pl: 1, borderLeft: "2px solid #f0f0f0" }}>
+              <Stack spacing={1}>
+                {comments.map((c) => {
+                  const cAuthor = c.authorId;
+                  const myComment = me && cAuthor && String(cAuthor._id) === String(me.id);
+                  return (
+                    <Box key={c._id} sx={{ pl: 1, py: 0.5 }}>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{authorName(cAuthor)}</Typography>
+                        <Typography sx={{ fontSize: 11, color: "text.secondary" }}>{timeAgo(c.createdAt)}</Typography>
+                        <Box sx={{ flex: 1 }} />
+                        {!myComment && (
+                          <IconButton
+                            size="small"
+                            title="Şikayet et"
+                            onClick={() => {
+                              setCommentReportId((id) => (id === c._id ? null : c._id));
+                              setCommentReportText("");
+                              setReportOpen(false);
+                            }}
+                          >
+                            <FlagIcon sx={{ fontSize: 14 }} />
+                          </IconButton>
+                        )}
+                        {(myComment || me?.role === "admin") && (
+                          <IconButton size="small" color="error" onClick={() => deleteComment(c._id)}>
+                            <DeleteOutlineIcon sx={{ fontSize: 14 }} />
+                          </IconButton>
+                        )}
+                      </Stack>
+                      <Typography sx={{ fontSize: 13, whiteSpace: "pre-wrap" }}>{c.body}</Typography>
+                      {commentReportId === c._id && (
+                        <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                          <TextField
+                            size="small"
+                            fullWidth
+                            placeholder="Şikayet sebebi..."
+                            value={commentReportText}
+                            onChange={(e) => setCommentReportText(e.target.value)}
+                          />
+                          <Button size="small" variant="contained" onClick={() => sendCommentReport(c._id)}>
+                            Gönder
+                          </Button>
+                        </Stack>
+                      )}
+                    </Box>
+                  );
+                })}
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    size="small"
+                    fullWidth
+                    placeholder="Yorum yaz..."
+                    value={commentBody}
+                    onChange={(e) => setCommentBody(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        addComment();
+                      }
+                    }}
+                  />
+                  <Button variant="contained" onClick={addComment} disabled={!commentBody.trim()}>
+                    Yorum
+                  </Button>
+                </Stack>
+              </Stack>
+            </Box>
+          )}
+        </Box>
+      </Stack>
+    </Paper>
   );
 }
